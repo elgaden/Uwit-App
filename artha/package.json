@@ -1,9 +1,9 @@
 {
-  "name": "uwit",
+  "name": "artha",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "uwit: catat keuangan lewat grup Telegram",
+  "description": "Artha: catat keuangan lewat grup Telegram",
   "scripts": { "deploy": "wrangler deploy", "dev": "wrangler dev" },
   "devDependencies": { "wrangler": "^4.177.0" },
   "cloudflare": {

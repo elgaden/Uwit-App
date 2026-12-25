@@ -16,7 +16,7 @@ const tb = (text, callback_data) => ({ text, callback_data });
 const nama = u => [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 40) || 'Anggota';
 const ingat = (env, chat, msg, ids, dari) => env.DB.prepare('INSERT OR REPLACE INTO pesan(chat,msg,ids,dari,at) VALUES(?,?,?,?,?)').bind(chat, msg, ids, dari, Date.now()).run();
 
-export const PERINTAH = [['tagihan', 'Tagihan berikutnya'], ['saldo', 'Saldo semua kantong'], ['rekap', 'Pengeluaran bulan ini'], ['batal', 'Hapus catatan terakhirmu'], ['pengingat', 'Nyalakan atau matikan pengingat tagihan'], ['uwit', 'Buka aplikasi uwit'], ['bantuan', 'Contoh cara mencatat']];
+export const PERINTAH = [['tagihan', 'Tagihan berikutnya'], ['saldo', 'Saldo semua kantong'], ['rekap', 'Pengeluaran bulan ini'], ['batal', 'Hapus catatan terakhirmu'], ['pengingat', 'Nyalakan atau matikan pengingat tagihan'], ['artha', 'Buka aplikasi Artha'], ['bantuan', 'Contoh cara mencatat']];
 const CONTOH = 'Kirim foto bukti bayar, atau tulis seperti chat biasa:\n\nkopi 25rb pakai gopay\ngajian 12jt masuk bca\npindah 500rb dari bca ke gopay\nbayar netflix\ntambah tagihan Netflix 186rb tanggal 5\ntagihan berikutnya apa?\n\nKalau salah, balas pesanku dengan nominal atau kantong yang benar.';
 
 // ---- mencatat ----
@@ -68,11 +68,11 @@ async function jawab(env, k, h, o) {
   if (h.aksi === 'tagihan-baru') {
     if (!h.day) return { teks: `Jatuh temponya tiap tanggal berapa? Tulis lengkap, misalnya: tambah tagihan ${h.name} ${D.rp(h.amt)} tanggal 20` };
     const kini = hari.slice(0, 7), b = { id: 'k' + Date.now().toString(36), name: h.name.slice(0, 40), amt: h.amt, day: h.day, cat: 'Rumah tangga', from: D.tempo(kini, h.day) < hari ? D.geser(kini, 1) : kini, acc: '' };
-    if (cfg.bills.some(q => q.name.toLowerCase() === b.name.toLowerCase())) return { teks: `Tagihan ${b.name} sudah ada. Ubah nominal atau tanggalnya di uwit.` };
+    if (cfg.bills.some(q => q.name.toLowerCase() === b.name.toLowerCase())) return { teks: `Tagihan ${b.name} sudah ada. Ubah nominal atau tanggalnya di Artha.` };
     for (let i = 0; i < 3; i++) { const c = await D.atur(env.DB); if (await D.tulisAtur(env.DB, { ...c.cfg, bills: [...c.cfg.bills, b] }, c.rev)) return { teks: `Tagihan ${b.name} ${D.rp(b.amt)} ditambahkan. Pertama jatuh tempo ${D.tglPendek(D.tempo(b.from, b.day))}.` } }
     return { teks: 'Tagihannya belum tersimpan. Coba kirim sekali lagi.' };
   }
-  if (h.aksi === 'urung') { const t = await D.terakhir(env.DB, o.dari, o.chat); if (!t) return { teks: 'Tidak ada catatanmu dalam 24 jam terakhir. Untuk catatan lama, hapus lewat uwit.' }; await hapus(env, o.chat, t.msg, t.ids); return { teks: 'Catatan terakhirmu sudah dihapus.' } }
+  if (h.aksi === 'urung') { const t = await D.terakhir(env.DB, o.dari, o.chat); if (!t) return { teks: 'Tidak ada catatanmu dalam 24 jam terakhir. Untuk catatan lama, hapus lewat Artha.' }; await hapus(env, o.chat, t.msg, t.ids); return { teks: 'Catatan terakhirmu sudah dihapus.' } }
   if (h.aksi === 'bantu') return { teks: h.makasih ? 'Sama-sama.' : CONTOH };
   return { teks: 'Aku belum menangkap nominalnya. Coba tulis seperti ini: makan siang 35rb' };
 }
@@ -133,12 +133,12 @@ async function pemilikBaru(env, m, kode) {
   if (!kode || !await D.pakaiKunci(env.DB, 'pemilik:' + await sidik(kode))) return kirim(env, m.chat.id, 'Kodenya sudah dipakai atau kedaluwarsa. Buka lagi halaman pemasangan untuk mendapat kode baru.');
   await env.DB.batch([env.DB.prepare('UPDATE anggota SET pemilik=0'), env.DB.prepare('INSERT INTO anggota(id,nama,pemilik,aktif) VALUES(?,?,1,1) ON CONFLICT(id) DO UPDATE SET pemilik=1, aktif=1, nama=excluded.nama').bind(u.id, nama(u))]);
   const bot = await tg(env, 'getMe');
-  return kirim(env, m.chat.id, `Halo ${nama(u)}, sekarang kamu pemilik bot ini.\n\nLangkah terakhir: masukkan aku ke grup keuanganmu, lalu jadikan aku admin supaya foto dan chat di grup bisa kubaca.\n\nKamu juga bisa mencatat langsung di sini.`, { tombol: [[{ text: 'Masukkan ke grup', url: `https://t.me/${bot.username}?startgroup=uwit&admin=manage_chat` }]] });
+  return kirim(env, m.chat.id, `Halo ${nama(u)}, sekarang kamu pemilik bot ini.\n\nLangkah terakhir: masukkan aku ke grup keuanganmu, lalu jadikan aku admin supaya foto dan chat di grup bisa kubaca.\n\nKamu juga bisa mencatat langsung di sini.`, { tombol: [[{ text: 'Masukkan ke grup', url: `https://t.me/${bot.username}?startgroup=artha&admin=manage_chat` }]] });
 }
-async function bukaUwit(env, asal, m) {
-  if (m.chat.type !== 'private') { const b = await tg(env, 'getMe'); return kirim(env, m.chat.id, 'uwit dibuka lewat chat pribadi denganku. Setelah masuk, tekan tombol uwit di kiri bawah.', { balas: m.message_id, tombol: [[{ text: 'Chat dengan bot', url: `https://t.me/${b.username}?start=uwit` }]] }) }
+async function bukaArtha(env, asal, m) {
+  if (m.chat.type !== 'private') { const b = await tg(env, 'getMe'); return kirim(env, m.chat.id, 'Artha dibuka lewat chat pribadi denganku. Setelah masuk, tekan tombol Artha di kiri bawah.', { balas: m.message_id, tombol: [[{ text: 'Chat dengan bot', url: `https://t.me/${b.username}?start=artha` }]] }) }
   const k = acak(); await D.simpanKunci(env.DB, 'masuk:' + await sidik(k), m.from.id, 6e5);
-  return kirim(env, m.chat.id, 'Buka uwit di dalam Telegram, atau di peramban supaya bisa dipasang di layar utama HP. Tautan peramban berlaku 10 menit dan hanya sekali pakai, jangan diteruskan ke orang lain.', { tombol: [[{ text: 'Buka uwit', web_app: { url: asal + '/' } }], [{ text: 'Buka di peramban', url: `${asal}/masuk#${k}` }]] });
+  return kirim(env, m.chat.id, 'Buka Artha di dalam Telegram, atau di peramban supaya bisa dipasang di layar utama HP. Tautan peramban berlaku 10 menit dan hanya sekali pakai, jangan diteruskan ke orang lain.', { tombol: [[{ text: 'Buka Artha', web_app: { url: asal + '/' } }], [{ text: 'Buka di peramban', url: `${asal}/masuk#${k}` }]] });
 }
 async function pesan(env, asal, m) {
   const chat = m.chat.id, grup = m.chat.type !== 'private', db = env.DB;
@@ -147,7 +147,7 @@ async function pesan(env, asal, m) {
   if (m.left_chat_member && !m.left_chat_member.is_bot) return db.prepare('UPDATE anggota SET aktif=0 WHERE id=? AND pemilik=0').bind(m.left_chat_member.id).run();
   const admin = grup && m.sender_chat?.id === chat, u = m.from; if (!u || u.is_bot && !admin) return;
   let teks = (m.text || m.caption || '').trim(); const cmd = teks.match(/^\/([a-z]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/i);
-  if (!grup && cmd?.[1] === 'start' && cmd[3] && cmd[3] !== 'uwit') return pemilikBaru(env, m, cmd[3].trim());
+  if (!grup && cmd?.[1] === 'start' && cmd[3] && cmd[3] !== 'artha') return pemilikBaru(env, m, cmd[3].trim());
 
   const [a, g] = await db.batch([db.prepare('SELECT * FROM anggota WHERE id=?').bind(u.id), db.prepare('SELECT 1 FROM grup WHERE id=?').bind(chat)]).then(r => r.map(q => q.results[0]));
   if (grup && cmd?.[1] === 'start') return; // dikirim Telegram sendiri saat bot ditambahkan
@@ -179,13 +179,13 @@ async function pesan(env, asal, m) {
   if (!teks) return;
   if (cmd) {
     const c = cmd[1].toLowerCase();
-    if (c === 'uwit' || c === 'buka' || c === 'start' && cmd[3] === 'uwit') return bukaUwit(env, asal, m);
+    if (c === 'artha' || c === 'buka' || c === 'start' && cmd[3] === 'artha') return bukaArtha(env, asal, m);
     if (c === 'pengingat') { const on = (await D.lihatKunci(db, 'pengingat')) !== 'mati', mau = /mati|off/i.test(cmd[3] || '') ? false : /nyala|on/i.test(cmd[3] || '') ? true : !on; await D.simpanKunci(db, 'pengingat', mau ? 'nyala' : 'mati'); return kirim(env, chat, mau ? 'Pengingat tagihan nyala. Aku mengabari jam 8 pagi: 3 hari sebelumnya, sehari sebelumnya, dan di hari jatuh tempo.' : 'Pengingat tagihan mati. Kirim /pengingat lagi untuk menyalakannya.', { balas: o.msg }) }
     const h = { tagihan: { aksi: 'tagihan' }, saldo: { aksi: 'saldo' }, rekap: { aksi: 'rekap', jangka: /hari/.test(cmd[3]) ? 'hari' : /minggu/.test(cmd[3]) ? 'minggu' : 'bulan' }, batal: { aksi: 'urung' }, bantuan: { aksi: 'bantu' }, start: { aksi: 'bantu' }, help: { aksi: 'bantu' } }[c];
     if (!h) return; const j = await jawab(env, await konteks(env, u.id), h, o); return kirim(env, chat, j.teks, { balas: o.msg, tombol: j.tombol });
   }
-  // dipanggil langsung: "@bot", "uwit ...", atau membalas pesan bot
-  const sebut = teks.match(/^\s*(?:hai |halo |hey )?uwit\b[\s,:!]*/i) || teks.match(/@\w*bot\b\s*/i), panggil = !grup || !!sebut || re?.from?.is_bot || !!foto;
+  // dipanggil langsung: "@bot", "artha ...", atau membalas pesan bot
+  const sebut = teks.match(/^\s*(?:hai |halo |hey )?arth?a\b[\s,:!]*/i) || teks.match(/@\w*bot\b\s*/i), panggil = !grup || !!sebut || re?.from?.is_bot || !!foto;
   if (sebut) teks = teks.replace(sebut[0], '').trim() || 'bantuan';
   const k = await konteks(env, u.id), H = Obrolan.paham(teks, k), C = H.filter(h => h.aksi === 'catat');
   if (C.length === H.length) {

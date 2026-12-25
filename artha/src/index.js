@@ -1,4 +1,4 @@
-// uwit di Cloudflare: layar uwit, data, dan bot Telegram dalam satu tempat.
+// Artha di Cloudflare: layar Artha, data, dan bot Telegram dalam satu tempat.
 import * as D from './data.js';
 import { ttd, acak, sidik, sama, cekTelegram, buatSesi, bacaSesi } from './kunci.js';
 import { tg, terima, hasilBaca, jalankanBaca, ingatkan, PERINTAH } from './bot.js';
@@ -11,7 +11,7 @@ const BULAN = 30 * 864e5, JALUR = /^(pengaturan|(?:transaksi|ikon)\/[\w-]{1,64})
 async function siapa(env, req) { const id = await bacaSesi(env, req); return id === null ? null : env.DB.prepare('SELECT id,nama,pemilik FROM anggota WHERE id=? AND aktif=1').bind(id).first() }
 async function tubuh(req, maks = 2e5) { if (+(req.headers.get('content-length') || 0) > maks) return null; const t = await req.text(); if (t.length > maks) return null; try { return JSON.parse(t) } catch { return null } }
 const teks = (v, n) => v === undefined || typeof v === 'string' && v.length <= n;
-function sah(j, v) { // bentuk data yang boleh disimpan dari layar uwit
+function sah(j, v) { // bentuk data yang boleh disimpan dari layar Artha
   if (v === null) return j !== 'pengaturan';
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
   const n = JSON.stringify(v).length;
@@ -29,7 +29,7 @@ async function api(env, req, url) {
     const u = id && await db.prepare('SELECT id,nama FROM anggota WHERE id=? AND aktif=1').bind(id).first();
     if (!u) return json({ galat: 'Akun Telegram ini belum terdaftar, atau tautannya sudah kedaluwarsa.' }, 403);
     const t = await buatSesi(env, u.id, b.data ? 864e5 : BULAN);
-    return b.data ? json({ kunci: t, nama: u.nama }) : json({ nama: u.nama }, 200, { 'set-cookie': `uwit=${t}; Path=/; Max-Age=${BULAN / 1000}; HttpOnly; Secure; SameSite=Lax` });
+    return b.data ? json({ kunci: t, nama: u.nama }) : json({ nama: u.nama }, 200, { 'set-cookie': `artha=${t}; Path=/; Max-Age=${BULAN / 1000}; HttpOnly; Secure; SameSite=Lax` });
   }
   const u = await siapa(env, req); if (!u) return json({ galat: 'Belum masuk' }, 401);
   if (p === '/api/data' && req.method === 'GET') {
@@ -38,7 +38,7 @@ async function api(env, req, url) {
     return json(`{"rev":${+r.results[0].v},"dok":[${d.results.map(q => `[${JSON.stringify(q.j)},${q.rev},${q.isi ?? 'null'}]`).join()}]}`);
   }
   if (p === '/api/dok' && req.method === 'POST') {
-    if (req.headers.get('x-uwit') !== '1') return json({ galat: 'Ditolak' }, 403); // situs lain tidak bisa mengirim tajuk ini
+    if (req.headers.get('x-artha') !== '1') return json({ galat: 'Ditolak' }, 403); // situs lain tidak bisa mengirim tajuk ini
     const b = await tubuh(req); if (!b || !JALUR.test(b.j) || !sah(b.j, b.isi)) return json({ galat: 'Data tidak sah' }, 400);
     if (b.j === 'pengaturan') return await D.tulisAtur(db, b.isi, +b.rev || 0) ? json({ ok: 1 }) : json({ galat: 'Sudah diubah dari tempat lain' }, 409);
     let isi = b.isi;
@@ -48,7 +48,7 @@ async function api(env, req, url) {
     }
     await D.tulis(db, [[b.j, isi]]); return json({ ok: 1 });
   }
-  if (p === '/api/keluar' && req.method === 'POST') return json({ ok: 1 }, 200, { 'set-cookie': 'uwit=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' });
+  if (p === '/api/keluar' && req.method === 'POST') return json({ ok: 1 }, 200, { 'set-cookie': 'Artha=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' });
   return json({ galat: 'Tidak ada' }, 404);
 }
 
@@ -88,7 +88,7 @@ async function pasang(env, req, url) {
     const bot = await tg(env, 'getMe');
     await tg(env, 'setWebhook', { url: url.origin + '/tg', secret_token: await ttd(env, 'webhook'), allowed_updates: ['message', 'callback_query', 'my_chat_member'], max_connections: 20 });
     await tg(env, 'setMyCommands', { commands: PERINTAH.map(([command, description]) => ({ command, description })) });
-    await tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'uwit', web_app: { url: url.origin + '/' } } });
+    await tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Artha', web_app: { url: url.origin + '/' } } });
     await D.simpanKunci(db, 'asal', url.origin);
     const k = acak(); await D.simpanKunci(db, 'pemilik:' + await sidik(k), 1, 9e5);
     return new Response(halaman({ bot: bot.username, kode: k }), { headers: HTML });

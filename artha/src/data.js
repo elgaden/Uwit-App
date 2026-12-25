@@ -31,7 +31,7 @@ export const tglPendek = d => `${+d.slice(8)} ${namaBulan(d)}`;
 export const rp = n => (n < 0 ? '-' : '') + 'Rp' + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+$)/g, '.');
 export const kapan = n => n < 0 ? `lewat ${-n} hari` : n === 0 ? 'hari ini' : n === 1 ? 'besok' : `${n} hari lagi`;
 
-// ---- dokumen, dengan nomor revisi supaya layar uwit cukup mengambil yang berubah ----
+// ---- dokumen, dengan nomor revisi supaya layar Artha cukup mengambil yang berubah ----
 const NAIK = "UPDATE kunci SET v=CAST(v AS INTEGER)+1 WHERE k='rev'", REV = "(SELECT CAST(v AS INTEGER) FROM kunci WHERE k='rev')";
 export const ambil = async (db, j) => { const r = await db.prepare('SELECT isi FROM dok WHERE j=?').bind(j).first(); return r?.isi ? JSON.parse(r.isi) : null };
 // daftar: [[jalur, isi|null], ...]. Semuanya tersimpan atau tidak sama sekali.
