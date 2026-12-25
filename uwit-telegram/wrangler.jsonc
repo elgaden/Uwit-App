@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "uwit",
+  "main": "src/index.js",
+  "compatibility_date": "2026-03-24",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/tg", "/pasang", "/masuk", "/foto/*", "/antre/*"]
+  },
+  // Tidak ada database_id: Cloudflare membuat databasenya sendiri saat pertama dipasang.
+  "d1_databases": [{ "binding": "DB", "database_name": "uwit" }],
+  "browser": { "binding": "BROWSER" },
+  "triggers": { "crons": ["*/2 * * * *"] },
+  // ZONA: selisih jam dari UTC. WIB 7, WITA 8, WIT 9.
+  "vars": { "ZONA": "7" },
+  "observability": { "enabled": true }
+}

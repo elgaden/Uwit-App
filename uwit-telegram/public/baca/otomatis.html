@@ -1,0 +1,18 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Pembaca struk uwit</title></head><body>
+<script src="struk.js"></script>
+<script>
+/* Dibuka peramban Cloudflare, bukan oleh orang. Mengambil foto dari antrean, membacanya, mengirim hasilnya, sampai antrean habis. */
+(async()=>{
+  const t0=Date.now(),H={'x-baca':location.hash.slice(1)},w=new Worker('mesin.js');let n=0,pdf;const T=new Map();
+  w.onmessage=e=>{const p=T.get(e.data.id);T.delete(e.data.id);e.data.galat?p[1](Error(e.data.galat)):p[0](e.data)};w.onerror=()=>{for(const p of T.values())p[1](Error('mesin'));T.clear()};
+  const mesin=bm=>new Promise((a,b)=>{const id=++n;T.set(id,[a,b]);w.postMessage({id,bm},bm?[bm]:[])});
+  const gambar=async(b,isPdf)=>{if(!isPdf)return createImageBitmap(b);pdf||=await import('./pdf.min.mjs');pdf.GlobalWorkerOptions.workerSrc=new URL('pdf.worker.min.mjs',location.href).href;const d=await pdf.getDocument({data:await b.arrayBuffer(),isEvalSupported:false}).promise,g=await d.getPage(1),v=g.getViewport({scale:1}),s=g.getViewport({scale:Math.min(3,1600/v.width)}),c=document.createElement('canvas');c.width=s.width;c.height=s.height;await g.render({canvas:c,canvasContext:c.getContext('2d'),viewport:s}).promise;return createImageBitmap(c)};
+  try{mesin(null).catch(()=>{});
+    while(Date.now()-t0<42000){
+      const j=await(await fetch('/antre/ambil',{method:'POST',headers:H})).json();if(!j.id)break;let r;
+      try{const f=await fetch('/antre/foto?id='+encodeURIComponent(j.id),{headers:H});if(!f.ok)throw Error('foto');const h=await mesin(await gambar(await f.blob(),j.pdf)),s=Struk.pahami(h.baris,j.hari);r={total:s.total,yakin:s.yakin,tanggal:s.tanggal,tempat:s.tempat,jenis:s.jenis,teks:s.baris.join('\n').slice(0,4000),n:s.baris.length}}catch{r={gagal:1}}
+      await fetch('/antre/hasil?id='+encodeURIComponent(j.id),{method:'POST',headers:{...H,'content-type':'application/json'},body:JSON.stringify(r)})}
+  }catch{}
+  const e=document.createElement('p');e.id='selesai';e.textContent='selesai';document.body.append(e)
+})();
+</script></body></html>
